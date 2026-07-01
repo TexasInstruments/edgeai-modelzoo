@@ -28,4 +28,4 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-python3 ./scripts/cleanup_model_files.py --models_path ./models --dry_run 1 --model_shortlist 100
+python3 ./scripts/cleanup_model_files.py --models_path ./models --dry_run 0 --model_shortlist 100
