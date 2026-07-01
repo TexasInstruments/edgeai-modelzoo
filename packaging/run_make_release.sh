@@ -28,34 +28,6 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-git stash
-
-#git checkout r10.0
-
-#remove --squash to keep history
-git merge --allow-unrelated-histories -X theirs main --squash
-
-# remove internal files
-find . -name *.pth -delete
-find . -name *.pt -delete
-find . -name *.tflite -delete
-find . -name *.pb -delete
-find . -name *.onnx -delete
-find . -name *.json -delete
-find . -name *.params -delete
-find . -name *.prototxt -delete
-find . -name *.caffemodel -delete
-find . -name *.tar -delete
-find . -name *.zip -delete
-find . -name *.log -delete
-
-git add -u
-
-# commit
-git commit -a -m 'release commit'
-
-#git push
-
-#git checkout main
-
-#git stash pop
+./packaging/_run_merge_changes.sh
+./packaging/_run_create_models_links.sh
+./packaging/_run_cleanup_model_files.sh

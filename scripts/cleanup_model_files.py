@@ -159,7 +159,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(argument_default=argparse.SUPPRESS)
     parser.add_argument('--models_path', type=str, default='./models')
-    parser.add_argument('--dry_run', type=str_to_bool, default=1)
+    parser.add_argument('--dry_run', type=str_to_bool, default=0)
     parser.add_argument('--model_shortlist', type=int, default=100)
     cmds = parser.parse_args()
 
