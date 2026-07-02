@@ -30,4 +30,4 @@
 
 ./packaging/_run_merge_changes.sh
 ./packaging/_run_create_models_links.sh
-./packaging/_run_cleanup_model_files.sh
+./packaging/_run_cleanup_model_files.sh --model_shortlist=100
