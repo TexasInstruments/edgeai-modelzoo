@@ -28,6 +28,45 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+
+########################################################################
+# rebase on main branch
 ./packaging/_run_merge_changes.sh
-./packaging/_run_create_models_links.sh
-./packaging/_run_cleanup_model_files.sh --model_shortlist=100
+
+
+########################################################################
+VERSION_INP=$1
+MODELSHORTLIST_INP=$2
+
+if [[ -z "$VERSION_INP" ]]; then
+    echo "Error: VERSION_INP expected as first argument - is empty or not set." 
+    exit 1
+else
+    echo "VERSION_INP=${VERSION_INP}"
+    version_from_file=$(python3 version.py)
+    if [[ "$VERSION_INP" != "$version_from_file" ]]; then
+        echo "Error: VERSION_INP=${VERSION_INP} does not match version from version.py=${version_from_file}"
+        exit 1
+    fi
+fi
+
+if [[ -z "$MODELSHORTLIST_INP" ]]; then
+    echo "Error: MODELSHORTLIST_INP expected as second argument - is empty or not set." 
+    exit 1
+fi
+
+# create .link files for model files (with the version information from version.py)
+version_folder=$(python3 version.py --delimiter=_)
+directory_prefix="models"
+dest_url="http://software-dl.ti.com/jacinto7/esd/modelzoo/${version_folder}/${directory_prefix}/"
+echo "Creating model links with destination URL: dest_url=${dest_url}"
+sleep 5
+python3 ./scripts/create_models_links.py --dest_url=${dest_url}
+
+
+########################################################################
+# remove model files that do not have model_shortlist or have model_shortlist greater thatn this given value.
+echo "Cleaning up model files with model_shortlist > model_shortlist=${MODELSHORTLIST_INP}"
+sleep 5
+python3 ./scripts/cleanup_model_files.py --model_shortlist=${MODELSHORTLIST_INP}
+

@@ -164,6 +164,9 @@ if __name__ == "__main__":
     cmds = parser.parse_args()
 
     kwargs = vars(cmds)
-
+    print(f"Running cleanup_model_files with arguments: {kwargs}")
+    print("Press enter to continue...")
+    input()
+    
     main(**kwargs)
 
