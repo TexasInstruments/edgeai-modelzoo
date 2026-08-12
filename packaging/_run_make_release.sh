@@ -30,8 +30,8 @@
 
 
 ########################################################################
-# rebase on main branch
-./packaging/_run_merge_changes.sh
+# rebase on main branch - do this manually if needed
+# ./packaging/_run_merge_changes.sh
 
 
 ########################################################################
@@ -61,12 +61,12 @@ directory_prefix="models"
 dest_url="http://software-dl.ti.com/jacinto7/esd/modelzoo/${version_folder}/${directory_prefix}/"
 echo "Creating model links with destination URL: dest_url=${dest_url}"
 sleep 5
-python3 ./scripts/create_models_links.py --dest_url=${dest_url}
+python3 ./packaging/create_models_links.py --dest_url=${dest_url}
 
 
 ########################################################################
 # remove model files that do not have model_shortlist or have model_shortlist greater thatn this given value.
 echo "Cleaning up model files with model_shortlist > model_shortlist=${MODELSHORTLIST_INP}"
 sleep 5
-python3 ./scripts/cleanup_model_files.py --model_shortlist=${MODELSHORTLIST_INP}
+python3 ./packaging/cleanup_model_files.py --model_shortlist=${MODELSHORTLIST_INP}
 

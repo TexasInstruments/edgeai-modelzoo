@@ -37,10 +37,13 @@ import yaml
 
 
 # Model file extensions and related files
-model_extensions = ['.onnx', '_model.onnx', '.pb', '_model.pb', '.tflite', '_model.tflite', '.caffemodel', '_model.caffemodel', '.prototxt', '.params', '_model.params', '.log', '_checkpoint.pth', '_model.pth', '.pth', '.json', '_result.log', '_readme.txt', '_license.txt']
-model_extensions += [m+'.link' for m in model_extensions]
+check_extensions = ['.onnx', '_model.onnx', '.pb', '_model.pb', '.tflite', '_model.tflite', '.caffemodel', '_model.caffemodel', '.prototxt', '.params', '_model.params', '.log', '_checkpoint.pth', '_model.pth', '.pth', '.json', '_result.log', '_readme.txt', '_license.txt', '_config.yaml']
+check_extensions += [m+'.link' for m in check_extensions]
 
 config_extensions = ['_config.yaml']
+
+# this is same list as the supported_ext in create_models_links.py
+remove_extensions = ['.tf', '.tflite', '.pth', '.pt', '.ptl', '.onnx', '.json', '.params', '.prototxt', '.caffemodel', '.log']
 
 
 def str_to_bool(v):
@@ -52,20 +55,19 @@ def str_to_bool(v):
         return bool(v)
     
 
-def check_is_model_file(file_name):
-    is_model_file = any(file_name.endswith(ext) for ext in model_extensions)
+def check_matching_pattern(file_name, patterns):
+    is_model_file = any(file_name.endswith(ext) for ext in patterns)
     return is_model_file
 
 
 def get_config_path(file_path, model_shortlist):
     """Check if a config file exists for the given model name in the same directory"""
     file_path_basename = None
-    for model_ext in model_extensions:
+    for model_ext in check_extensions:
         if file_path.endswith(model_ext):
             file_path_basename = file_path[:-len(model_ext)]
             break
-        #
-    #
+
     if file_path_basename:
         for config_ext in config_extensions:
             config_path = file_path_basename + config_ext  
@@ -74,10 +76,11 @@ def get_config_path(file_path, model_shortlist):
                     config_dict = yaml.safe_load(fp)
                     model_shortlist_for_model = config_dict.get('model_info', {}).get('model_shortlist', None)
                     if model_shortlist_for_model is not None and model_shortlist_for_model <= model_shortlist:
-                        return config_path
-                    #
-                #
-    return None
+                        return config_path, True
+                    else:
+                        return config_path, False
+
+    return None, False
 
 def main(**kwargs):
     """
@@ -106,17 +109,21 @@ def main(**kwargs):
             filepath = os.path.join(root, file)
             
             # Check if this is a model file (candidate for removal)
-            is_model_file = check_is_model_file(file)
+            is_model_file = check_matching_pattern(file, check_extensions)
+            remove_file = check_matching_pattern(file, remove_extensions)
             
             if is_model_file:
                 # Check if corresponding config file exists in the same directory
-                config_path = get_config_path(filepath, model_shortlist)
-                if config_path:
+                config_path, has_valid_config = get_config_path(filepath, model_shortlist)
+                # keep the file if it has a config file and meets the model_shortlist criteria 
+                # and also if it is not in the remove_extensions list
+                if (not has_valid_config) or remove_file:
+                    files_to_remove.append(filepath)
+                    print(f"REMOVE: {filepath} (no config found or model_shortlist did not match)")
+                else:
                     files_to_keep.append(filepath)
                     print(f"KEEP: {filepath} (has config: {config_path})")
-                else:
-                    files_to_remove.append(filepath)
-                    print(f"REMOVE: {filepath} (no config found)")
+                #
             else:
                 # Not a model file, so keep it
                 files_to_keep.append(filepath)
@@ -124,9 +131,9 @@ def main(**kwargs):
     # Report findings
     print(f"\nSummary:")
     print(f"  Total files scanned: {len(files_to_keep) + len(files_to_remove)}")
-    print(f"  Model files to keep: {len([f for f in files_to_keep if any(f.endswith(ext) for ext in model_extensions)])}")
+    print(f"  Model files to keep: {len([f for f in files_to_keep if any(f.endswith(ext) for ext in check_extensions)])}")
     print(f"  Model files to remove: {len(files_to_remove)}")
-    print(f"  Other files (kept): {len([f for f in files_to_keep if not any(f.endswith(ext) for ext in model_extensions)])}")
+    print(f"  Other files (kept): {len([f for f in files_to_keep if not any(f.endswith(ext) for ext in check_extensions)])}")
     
     if files_to_remove:
         print(f"\nModel files that would be removed:")
