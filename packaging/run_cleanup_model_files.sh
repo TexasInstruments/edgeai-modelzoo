@@ -28,4 +28,20 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-python3 ./scripts/cleanup_model_files.py $@
+# Usage: ./packaging/make_release.sh <branch_name> [extra args for cleanup_model_files.py, e.g. --dry_run 1]
+# If the branch name is not given, nothing is done.
+# cleanup_model_files.py removes the files from the history of the given branch using git filter-repo.
+
+GIT_BRANCH=${1:-"r11.2.16"}
+MODELSHORTLIST_INP=${2:-"120"}
+
+########################################################################
+if [ -z "$GIT_BRANCH" ]; then
+    echo "No branch name given. Usage: $0 <branch_name> [--dry_run 1] [--model_shortlist N]"
+    exit 0
+fi
+
+# run from the root of the repository
+cd "$(dirname "$0")/.." || exit 1
+
+python3 ./packaging/cleanup_model_files.py --branch "$GIT_BRANCH" --model_shortlist=${MODELSHORTLIST_INP} --dry_run 1

@@ -33,6 +33,8 @@ import shutil
 import glob
 import sys
 import argparse
+import subprocess
+import tempfile
 import yaml
 
 
@@ -42,8 +44,8 @@ check_extensions += [m+'.link' for m in check_extensions]
 
 config_extensions = ['_config.yaml']
 
-# this is same list as the supported_ext in create_models_links.py
-remove_extensions = ['.tf', '.tflite', '.pth', '.pt', '.ptl', '.onnx', '.json', '.params', '.prototxt', '.caffemodel', '.log']
+# is this the same list as the supported_ext in create_models_links.py 
+remove_extensions = ['.tf', '.tflite', '.pth', '.pt', '.ptl', '.onnx', '.json', '.params', '.caffemodel', '.log']
 
 
 def str_to_bool(v):
@@ -93,6 +95,11 @@ def main(**kwargs):
     models_path = kwargs['models_path']
     dry_run = kwargs['dry_run']
     model_shortlist = kwargs['model_shortlist']
+    branch = kwargs.get('branch', None)
+
+    if not branch:
+        print("No branch name given (use --branch <name>). Exiting without doing anything.")
+        return
 
     if not os.path.exists(models_path):
         print(f"Models path '{models_path}' does not exist!")
@@ -142,18 +149,25 @@ def main(**kwargs):
     else:
         print(f"\nNo model files found without config files!")
     
-    # Actually remove files if not in dry_run mode
-    if not dry_run and files_to_remove:
-        print(f"\nRemoving {len(files_to_remove)} files...")
-        for file in files_to_remove:
-            try:
-                os.remove(file)
-                print(f"  Removed: {file}")
-            except Exception as e:
-                print(f"  Error removing {file}: {e}")
-    elif dry_run and files_to_remove:
-        print(f"\nDRY RUN: Would remove {len(files_to_remove)} files")
-    
+    # Remove the files from the history of the branch using git filter-repo
+    if files_to_remove:
+        # paths relative to the repo root (cwd), with forward slashes; 'literal:' avoids glob interpretation
+        rel_paths = [os.path.relpath(f).replace(os.sep, '/') for f in files_to_remove]
+        # the temp file is deleted automatically when the with block exits
+        with tempfile.NamedTemporaryFile('w', suffix='.txt', prefix='filter_repo_paths_') as tf:
+            tf.write('\n'.join('literal:' + p for p in rel_paths) + '\n')
+            tf.flush()
+            cmd = ['git', 'filter-repo', '--invert-paths', '--paths-from-file', tf.name,
+                   '--refs', branch, '--force']
+            print(f"\nCommand: {' '.join(cmd)}")
+            if dry_run:
+                print(f"DRY RUN: Would remove {len(rel_paths)} files from branch '{branch}'")
+            else:
+                print(f"\nRemoving {len(rel_paths)} files from the history of branch '{branch}'...")
+                subprocess.run(cmd, check=True)
+            #
+        #
+
     return files_to_remove, files_to_keep
 
 if __name__ == "__main__":
@@ -166,14 +180,18 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(argument_default=argparse.SUPPRESS)
     parser.add_argument('--models_path', type=str, default='./models')
-    parser.add_argument('--dry_run', type=str_to_bool, default=0)
+    parser.add_argument('--dry_run', type=str_to_bool, default=1)
     parser.add_argument('--model_shortlist', type=int, default=None, help='Only keep models with model_shortlist <= this value. eg. 100 If None, keep all models with config files.')
+    parser.add_argument('--branch', type=str, default=None, help='Branch whose history is rewritten with git filter-repo. If not given, nothing is done.')
     cmds = parser.parse_args()
 
     kwargs = vars(cmds)
+    if not kwargs.get('branch'):
+        print("No branch name given (use --branch <name>). Exiting without doing anything.")
+        sys.exit(0)
+    #
     print(f"Running cleanup_model_files with arguments: {kwargs}")
     print("Press enter to continue...")
     input()
     
     main(**kwargs)
-

@@ -35,13 +35,18 @@
 
 
 ########################################################################
-VERSION_INP=$1
-MODELSHORTLIST_INP=$2
+VERSION_INP=${1:-"11.2.16"}
+GIT_BRANCH=${3:-"r11.2.16"}
+MODELSHORTLIST_INP=${2:-"120"}
+MODELS_DOWNLOAD_FOLDER="11.2.0" #$(python3 version.py --delimiter=_)
 
 if [[ -z "$VERSION_INP" ]]; then
     echo "Error: VERSION_INP expected as first argument - is empty or not set." 
     exit 1
-else
+fi
+
+########################################################################
+if [[ -n "$VERSION_INP" ]]; then
     echo "VERSION_INP=${VERSION_INP}"
     version_from_file=$(python3 version.py)
     if [[ "$VERSION_INP" != "$version_from_file" ]]; then
@@ -56,9 +61,8 @@ if [[ -z "$MODELSHORTLIST_INP" ]]; then
 fi
 
 # create .link files for model files (with the version information from version.py)
-version_folder=$(python3 version.py --delimiter=_)
 directory_prefix="models"
-dest_url="http://software-dl.ti.com/jacinto7/esd/modelzoo/${version_folder}/${directory_prefix}/"
+dest_url="http://software-dl.ti.com/jacinto7/esd/modelzoo/${MODELS_DOWNLOAD_FOLDER}/${directory_prefix}/"
 echo "Creating model links with destination URL: dest_url=${dest_url}"
 sleep 5
 python3 ./packaging/create_models_links.py --dest_url=${dest_url}
@@ -68,5 +72,4 @@ python3 ./packaging/create_models_links.py --dest_url=${dest_url}
 # remove model files that do not have model_shortlist or have model_shortlist greater thatn this given value.
 echo "Cleaning up model files with model_shortlist > model_shortlist=${MODELSHORTLIST_INP}"
 sleep 5
-python3 ./packaging/cleanup_model_files.py --model_shortlist=${MODELSHORTLIST_INP}
-
+python3 ./packaging/cleanup_model_files.py --branch "$GIT_BRANCH" --model_shortlist=${MODELSHORTLIST_INP} --dry_run 1
