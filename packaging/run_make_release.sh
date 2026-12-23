@@ -72,8 +72,27 @@ python3 ./packaging/create_models_links.py --dest_url=${dest_url}
 # remove all Git LFS objects (every path LFS tracks in history) from the branch, using git filter-repo.
 # DRY_RUN=1 ./packaging/run_make_release.sh ... only prints what would be done.
 DRY_RUN=${DRY_RUN:-1}
+LFS_POINTER_LINE='version https://git-lfs.github.com/spec/v1'
+POINTER_BLOBS_FILE=$(mktemp)
 LFS_PATHS_FILE=$(mktemp)
-git lfs ls-files --all --name-only | sort -u > "$LFS_PATHS_FILE"
+
+# 1. blobs on the branch (any commit) whose content is an LFS pointer file
+#    (pointers are ~130 bytes, so only small blobs are checked)
+git rev-list --objects "$GIT_BRANCH" | awk 'NF>=2{print $1}' | sort -u \
+    | git cat-file --batch-check='%(objectname) %(objecttype) %(objectsize)' \
+    | awk '$2=="blob" && $3<1024{print $1}' \
+    | while read -r sha; do
+        if git cat-file -p "$sha" | head -n 1 | grep -qx "$LFS_POINTER_LINE"; then
+            echo "$sha"
+        fi
+    done > "$POINTER_BLOBS_FILE"
+
+# 2. paths on the branch that point to those blobs (sha<TAB>path, paths may contain spaces)
+git rev-list --objects "$GIT_BRANCH" \
+    | awk 'NF>=2{p=$0; sub(/^[^ ]+ /, "", p); print $1 "\t" p}' \
+    | awk -F'\t' 'NR==FNR{ptr[$1]=1; next} ($1 in ptr){print $2}' "$POINTER_BLOBS_FILE" - \
+    | sort -u > "$LFS_PATHS_FILE"
+rm -f "$POINTER_BLOBS_FILE"
 LFS_PATH_COUNT=$(wc -l < "$LFS_PATHS_FILE")
 
 if [[ "$LFS_PATH_COUNT" -eq 0 ]]; then
