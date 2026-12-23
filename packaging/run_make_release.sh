@@ -38,7 +38,7 @@
 VERSION_INP=${1:-"11.2.16"}
 GIT_BRANCH=${3:-"r11.2.16"}
 MODELSHORTLIST_INP=${2:-"120"}
-MODELS_DOWNLOAD_FOLDER="11.2.0" #$(python3 version.py --delimiter=_)
+MODELS_DOWNLOAD_FOLDER="11_02_00" #$(python3 version.py --delimiter=_)
 
 if [[ -z "$VERSION_INP" ]]; then
     echo "Error: VERSION_INP expected as first argument - is empty or not set." 
@@ -69,7 +69,28 @@ python3 ./packaging/create_models_links.py --dest_url=${dest_url}
 
 
 ########################################################################
-# remove model files that do not have model_shortlist or have model_shortlist greater thatn this given value.
-echo "Cleaning up model files with model_shortlist > model_shortlist=${MODELSHORTLIST_INP}"
-sleep 5
-python3 ./packaging/cleanup_model_files.py --branch "$GIT_BRANCH" --model_shortlist=${MODELSHORTLIST_INP} --dry_run 1
+# remove all Git LFS objects (every path LFS tracks in history) from the branch, using git filter-repo.
+# DRY_RUN=1 ./packaging/run_make_release.sh ... only prints what would be done.
+DRY_RUN=${DRY_RUN:-1}
+LFS_PATHS_FILE=$(mktemp)
+git lfs ls-files --all --name-only | sort -u > "$LFS_PATHS_FILE"
+LFS_PATH_COUNT=$(wc -l < "$LFS_PATHS_FILE")
+
+if [[ "$LFS_PATH_COUNT" -eq 0 ]]; then
+    echo "No Git LFS paths found; nothing to remove from branch ${GIT_BRANCH}."
+    rm -f "$LFS_PATHS_FILE"
+else
+    echo "Removing ${LFS_PATH_COUNT} Git LFS paths from history of branch ${GIT_BRANCH}"
+    sleep 5
+    if [[ "$DRY_RUN" == "1" ]]; then
+        echo "DRY RUN: git filter-repo --invert-paths --paths-from-file ${LFS_PATHS_FILE} --refs ${GIT_BRANCH} --force"
+    else
+        git filter-repo --invert-paths --paths-from-file "$LFS_PATHS_FILE" --refs "$GIT_BRANCH" --force
+        filter_status=$?
+        rm -f "$LFS_PATHS_FILE"
+        if [[ $filter_status -ne 0 ]]; then
+            echo "Error: git filter-repo failed with status ${filter_status}"
+            exit $filter_status
+        fi
+    fi
+fi
