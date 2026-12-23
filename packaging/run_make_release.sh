@@ -87,10 +87,14 @@ git rev-list --objects "$GIT_BRANCH" | awk 'NF>=2{print $1}' | sort -u \
         fi
     done > "$POINTER_BLOBS_FILE"
 
-# 2. paths on the branch that point to those blobs (sha<TAB>path, paths may contain spaces)
-git rev-list --objects "$GIT_BRANCH" \
-    | awk 'NF>=2{p=$0; sub(/^[^ ]+ /, "", p); print $1 "\t" p}' \
-    | awk -F'\t' 'NR==FNR{ptr[$1]=1; next} ($1 in ptr){print $2}' "$POINTER_BLOBS_FILE" - \
+# 2. every path, in every commit of the branch, whose blob is one of those pointers.
+#    'git rev-list --objects' lists each blob once with a single path, so files that share
+#    a pointer blob (e.g. two models with identical pointer content) would be missed. Scan trees instead.
+git rev-list "$GIT_BRANCH" | while read -r commit; do
+        git ls-tree -r "$commit"
+    done \
+    | awk -F'\t' -v f="$POINTER_BLOBS_FILE" 'BEGIN{while ((getline s < f) > 0) ptr[s]=1}
+          { split($1, meta, " "); if (meta[3] in ptr) print $2 }' \
     | sort -u > "$LFS_PATHS_FILE"
 rm -f "$POINTER_BLOBS_FILE"
 LFS_PATH_COUNT=$(wc -l < "$LFS_PATHS_FILE")
@@ -104,6 +108,20 @@ else
     if [[ "$DRY_RUN" == "1" ]]; then
         echo "DRY RUN: git filter-repo --invert-paths --paths-from-file ${LFS_PATHS_FILE} --refs ${GIT_BRANCH} --force"
     else
+        # leftover metadata from an earlier interrupted filter-repo run makes it fail with an AssertionError
+        FILTER_REPO_DIR="$(git rev-parse --git-dir)/filter-repo"
+        if [[ -d "$FILTER_REPO_DIR" && -n "$(ls -A "$FILTER_REPO_DIR" 2>/dev/null)" ]]; then
+            echo "Found leftover git filter-repo metadata: ${FILTER_REPO_DIR}"
+            read -r -p "Delete ${FILTER_REPO_DIR} before continuing? [y/N] " answer
+            if [[ "$answer" =~ ^[Yy]$ ]]; then
+                rm -rf "$FILTER_REPO_DIR"
+                echo "Deleted ${FILTER_REPO_DIR}"
+            else
+                echo "Not deleted. Aborting without changing the branch."
+                rm -f "$LFS_PATHS_FILE"
+                exit 1
+            fi
+        fi
         git filter-repo --invert-paths --paths-from-file "$LFS_PATHS_FILE" --refs "$GIT_BRANCH" --force
         filter_status=$?
         rm -f "$LFS_PATHS_FILE"
