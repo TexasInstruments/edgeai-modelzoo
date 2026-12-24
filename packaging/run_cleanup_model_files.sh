@@ -32,7 +32,7 @@
 # If the branch name is not given, nothing is done.
 # cleanup_model_files.py removes the files from the history of the given branch using git filter-repo.
 
-GIT_BRANCH=${1:-"r11.2.16"}
+GIT_BRANCH=${1:-"r11.2.20"}
 MODELSHORTLIST_INP=${2:-"120"}
 
 ########################################################################

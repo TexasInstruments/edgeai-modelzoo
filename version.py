@@ -28,7 +28,7 @@
 
 import argparse
 
-__version__ = '11.2.16'
+__version__ = '11.2.20'
 
 
 def print_version():

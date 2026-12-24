@@ -35,8 +35,8 @@
 
 
 ########################################################################
-VERSION_INP=${1:-"11.2.16"}
-GIT_BRANCH=${3:-"r11.2.16"}
+VERSION_INP=${1:-"11.2.20"}
+GIT_BRANCH=${3:-"r11.2.20"}
 MODELSHORTLIST_INP=${2:-"120"}
 MODELS_DOWNLOAD_FOLDER="11_02_00" #$(python3 version.py --delimiter=_)
 
